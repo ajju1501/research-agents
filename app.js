@@ -70,10 +70,10 @@ const map = (() => {
   const wide = () => innerWidth > 820;
   function project(p){
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), x = p[0] * cy + p[2] * sy, z0 = p[2] * cy - p[0] * sy, y = p[1] * cp - z0 * sp, z = p[1] * sp + z0 * cp;
-    const fit = Math.min(wide() ? w * .62 : w, h) / 760, s = 900 / (900 + z) * zoom * fit * 1.12;
-    return {x: mid() + x * s, y: h * (wide() ? .49 : .5) + y * s, s, near: Math.max(0, Math.min(1, .5 - z / 760))};
+    const fit = Math.min(wide() ? w * .62 : w, h) / 760, s = 900 / (900 + z) * zoom * fit * (wide() ? 1.12 : 1);
+    return {x: mid() + x * s, y: h * midY + y * s, s, near: Math.max(0, Math.min(1, .5 - z / 760))};
   }
-  let midNow = null; const mid = () => midNow ?? w * .66;
+  let midNow = null, midY = .49; const mid = () => midNow ?? w * .66;
   function draw(t){
     frame = 0; if (!X || !w) return;
     const step = Math.min(6, (t - before) / 16.7 || 1), ease = 1 - Math.pow(.93, step); before = t;   // the same speed on slow and fast screens
@@ -83,6 +83,7 @@ const map = (() => {
     }
     pitch = Math.max(-1.2, Math.min(1.2, pitch));
     const aim = !wide() ? w * .5 : $("panel").classList.contains("on") ? (w - 470) / 2 : w * .68; midNow = midNow === null || calm.matches ? aim : midNow + (aim - midNow) * ease;
+    midY += ((!wide() && $("panel").classList.contains("on") ? .3 : .49) - midY) * (calm.matches ? 1 : ease);   // stay clear of the phone's details sheet
     const dpr = Math.min(devicePixelRatio || 1, 2); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const home = chosen && (chosen.home || (chosen.kind === "domain" && chosen.id)), dim = o => home && o.home !== home && o.id !== home ? .3 : 1;
     for (const n of nodes) n.s = project(n.p);
@@ -106,9 +107,10 @@ const map = (() => {
       if (n === hover || n === chosen){ g.globalAlpha = 1; g.strokeStyle = color("ink"); g.lineWidth = 2; g.beginPath(); g.arc(s.x, s.y, r + 5, 0, 7); g.stroke(); }
     }
     g.textAlign = "center"; g.textBaseline = "top";
-    for (const n of order.reverse()) if (n.kind !== "gap"){
+    const first = n => n === chosen || n === hover ? 2 : n.kind === "claude" || n.kind === "qwen" ? 1 : 0;
+    for (const n of order.reverse().sort((a, b) => first(b) - first(a))) if (n.kind !== "gap"){
       const size = n.kind === "domain" || n.kind === "request" ? 13 : 15; g.font = `600 ${size}px "Avenir Next","Segoe UI",system-ui,sans-serif`;
-      const wide_ = g.measureText(n.name).width, x = n.s.x, y = n.s.y + n.px + 5, b = [x - wide_ / 2 - 4, y - 2, x + wide_ / 2 + 4, y + size + 4];
+      const wide_ = g.measureText(n.name).width, x = Math.max(wide_ / 2 + 6, Math.min(w - wide_ / 2 - 6, n.s.x)), y = n.kind === "claude" ? n.s.y - n.px - size - 8 : n.s.y + n.px + 5, b = [x - wide_ / 2 - 4, y - 2, x + wide_ / 2 + 4, y + size + 4];
       if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]) && n !== hover && n !== chosen) continue;
       boxes.push(b); g.globalAlpha = (.3 + n.s.near * .7) * dim(n); g.lineWidth = 4; g.strokeStyle = color("bg"); g.lineJoin = "round"; g.strokeText(n.name, x, y); g.fillStyle = color("ink"); g.fillText(n.name, x, y);
     }
@@ -121,7 +123,7 @@ const map = (() => {
     return [best, x, y];
   }
   const fingers = new Map(); let pinch = 0;
-  cv.onpointerdown = e => { fingers.set(e.pointerId, e); if (fingers.size === 1){ drag = {x: e.clientX, y: e.clientY, moved: 0}; goal = null; vy = vp = 0; if (e.pointerType === "mouse") cv.setPointerCapture(e.pointerId); } else pinch = 0; };
+  cv.onpointerdown = e => { fingers.set(e.pointerId, e); if (fingers.size === 1){ drag = {x: e.clientX, y: e.clientY, moved: 0}; goal = null; vy = vp = 0; if (e.pointerType === "mouse") cv.setPointerCapture(e.pointerId); } else { pinch = 0; drag = null; } };
   cv.onpointermove = e => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e);
     if (fingers.size === 2){ const [a, b] = [...fingers.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) scale(d / pinch, true); pinch = d; return; }
@@ -136,7 +138,7 @@ const map = (() => {
   cv.onkeydown = e => { const k = {ArrowLeft: [.12, 0], ArrowRight: [-.12, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1]}[e.key]; if (k){ e.preventDefault(); goal = null; yaw += k[0]; pitch += k[1]; } else if (e.key === "+" || e.key === "=") scale(1.2); else if (e.key === "-") scale(1 / 1.2); };
   function scale(by, quick){ const z = Math.max(.6, Math.min(3.2, (goal ? goal.zoom : zoom) * by)); if (quick){ goal = null; zoom = z; } else goal = {yaw: goal ? goal.yaw : yaw, pitch: goal ? goal.pitch : pitch, zoom: z}; }
   $("in").onclick = () => scale(1.3); $("out").onclick = () => scale(1 / 1.3);
-  function open(n){ if (n.kind === "domain") panel.domain(n.id); else if (n.kind === "gap") panel.gap(n.id); else if (n.kind === "request") scrollTo("create"); else scrollTo("now"); }
+  function open(n){ if (!wide() && (n.kind === "domain" || n.kind === "gap")) cv.scrollIntoView(); if (n.kind === "domain") panel.domain(n.id); else if (n.kind === "gap") panel.gap(n.id); else if (n.kind === "request") scrollTo("create"); else scrollTo("now"); }
   function focus(kind, id){
     chosen = nodes.find(n => n.kind === kind && n.id === id) || null; if (!chosen){ return; }
     const [x, y, z] = chosen.p; goal = {yaw: Math.atan2(x, -z), pitch: Math.max(-1, Math.min(1, -Math.atan2(y, Math.hypot(x, z)))), zoom: kind === "gap" ? 1.7 : 1.45}; wake();
@@ -151,9 +153,9 @@ const scrollTo = id => $(id).scrollIntoView();
 
 /* ---------- details drawer ---------- */
 const panel = (() => {
-  const box = $("panel"); let from = null, what = null;
+  const box = $("panel"); let from = null, what = null, back = null;
   const show = (...kids) => { if (!box.classList.contains("on")) from = document.activeElement; put("body", ...kids); box.classList.add("on"); document.body.classList.add("details"); box.scrollTop = 0; box.focus({preventScroll: true}); map.wake(); };
-  function close(){ if (!box.classList.contains("on")) return; what = null; box.classList.remove("on"); document.body.classList.remove("details"); map.clear(); if (from && from.isConnected) from.focus({preventScroll: true}); }
+  function close(){ if (!box.classList.contains("on")) return; what = back = null; box.classList.remove("on"); document.body.classList.remove("details"); map.clear(); if (from && from.isConnected) from.focus({preventScroll: true}); }
   const field = (label, value) => value && value.length !== 0 ? [el("dt", {}, label), el("dd", {class: "wrap"}, value)] : [];
   const quotes = l => l.map(q => el("blockquote", {class: "wrap"}, `\u201c${q.quote}\u201d`, el("p", {class: "small soft"}, link(q.url, host(q.url)), q.published && `, ${q.published}`)));
   const pick = g => el("button", {class: "pick", onclick: () => gap(g.id)}, g.title, el("span", {class: "v small soft", c: verdict(g.status)[0], style: "display:block"}, verdict(g.status)[1] + (g.score ? `, ${g.score} of 25` : "")));
@@ -178,8 +180,9 @@ const panel = (() => {
       like.length > 0 && [el("h3", {}, "Similar gaps in other domains"), like.map(pick)]);
     map.focus("gap", id);
   }
-  $("close").onclick = close; addEventListener("keydown", e => { if (e.key === "Escape") close(); });
-  return {domain, gap, close};
+  const leave = () => { const y = back; close(); if (y !== null) scroll({top: y}); };   // return to the list it was opened from
+  $("close").onclick = leave; addEventListener("keydown", e => { if (e.key === "Escape") leave(); });
+  return {domain, gap, close, from: y => { back = y; }};
 })();
 
 /* ---------- sections ---------- */
@@ -209,7 +212,7 @@ function drawFlow(){
     .map(([c, v, t, p]) => el("li", {c}, el("b", {}, n0(v)), t, el("p", {}, p))));
 }
 function drawDomains(){
-  put("domains", X.domains.map(d => el("button", {onclick: () => { $("top").scrollIntoView(); panel.domain(d.id); }}, el("h3", {}, d.name),
+  put("domains", X.domains.map(d => el("button", {onclick: () => { panel.from(scrollY); $(innerWidth > 820 ? "top" : "map").scrollIntoView(); panel.domain(d.id); }}, el("h3", {}, d.name),
     el("span", {class: "cells", role: "img", "aria-label": plural(X.gaps.filter(g => g.d === d.id).length, "gap")}, X.gaps.filter(g => g.d === d.id).map(g => el("i", {c: verdict(g.status)[0]}))),
     el("span", {class: "small soft num"}, `${plural(d.rounds, "round")}, ${plural(d.model_pages + d.claude_pages, "page")}, ${plural(d.findings, "finding")}`), el("span", {class: "small soft", style: "text-align:right"}, doing(d)))));
   if ($("where").length !== X.domains.length + 1){ const v = $("where").value; $("where").replaceChildren(el("option", {value: ""}, "All domains"), ...X.domains.map(d => el("option", {value: d.id}, d.name))); $("where").value = v; }
@@ -268,4 +271,6 @@ setInterval(() => {
 }, 1000);
 const reveal = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting){ e.target.classList.add("in"); reveal.unobserve(e.target); } }), {threshold: .12});
 document.querySelectorAll(".show").forEach(e => reveal.observe(e));
+const tabs = [...document.querySelectorAll(".tabs a")], here = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) for (const a of tabs) a.toggleAttribute("aria-current", a.hash === "#" + e.target.id); }), {rootMargin: "-45% 0px -54% 0px"});
+tabs.forEach(a => here.observe($(a.hash.slice(1))));
 load(); setInterval(() => document.hidden || load(), 60000);
