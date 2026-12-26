@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Research agents: server</title>
+<meta name="description" content="How the server that runs the research agents is doing.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0f1413">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6' cy='8' r='5' fill='%23e8906a'/%3E%3Ccircle cx='12' cy='5' r='3' fill='%2363c7b2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<nav><div><b>Research agents</b><a href="./">Map</a><a href="./#now">Right now</a><a href="./#domains-s">Domains</a><a href="./#gaps-s">Gaps</a><a href="server.html" aria-current="page">Server</a><a href="./#create">Create an agent</a><span id="age" role="status"></span></div></nav>
+<div class="tabs" role="navigation" aria-label="Pages"><a href="./">Map</a><a href="./#now">Now</a><a href="./#domains-s">Domains</a><a href="./#gaps-s">Gaps</a><a href="server.html" aria-current="page">Server</a><a href="./#create">Create</a></div>
+<div id="problem" role="alert" hidden></div>
+<main>
+<section class="s first"><h1 id="title">How the server is running</h1><p class="lead" id="lead">One machine runs every agent, day and night.</p>
+<div class="dials num" id="dials"><div class="wait"></div><div class="wait"></div><div class="wait"></div></div>
+<div class="facts num" id="facts"></div></section>
+<section class="s"><h2>The last 24 hours</h2><p class="lead">Each point is an average of about 5 minutes. Point at a chart, or touch it, to read a moment.</p><div class="charts" id="charts"></div></section>
+<section class="s"><h2>What is running</h2><p class="lead">A high CPU number for Qwen is normal. It reads all the time and gives way when other programs need the processor.</p><div class="programs num" id="programs"></div></section>
+</main>
+<footer><span>The server measures itself and sends the numbers here every 5 minutes.</span></footer>
+<script src="common.js?v=3"></script>
+<script src="server.js?v=3"></script>
+</body>
+</html>
